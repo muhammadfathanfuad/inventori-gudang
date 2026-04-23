@@ -1,0 +1,5 @@
+# Mengabaikan folder assets dari statistik bahasa GitHub
+assets/vendor/** linguist-vendored
+assets/css/** linguist-vendored
+assets/js/** linguist-vendored
+*.map linguist-generated
