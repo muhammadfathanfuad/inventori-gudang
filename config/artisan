@@ -1,0 +1,143 @@
+#!/usr/bin/env php
+<?php
+
+if (php_sapi_name() !== 'cli') {
+    die("This script must be run from the command line.");
+}
+
+$command = $argv[1] ?? 'help';
+
+function open_browser($url) {
+    if (PHP_OS_FAMILY === 'Windows') {
+        pclose(popen("start $url", "r"));
+    } elseif (PHP_OS_FAMILY === 'Darwin') {
+        exec("open $url");
+    } else {
+        exec("xdg-open $url > /dev/null 2>&1 &");
+    }
+}
+
+switch ($command) {
+    case 'migrate':
+        echo "[INFO] Menjalankan Migrasi Database (Manual / XAMPP)...\n";
+        ob_start();
+        require __DIR__ . '/setup.php';
+        ob_end_clean();
+        echo "[OK] Migrasi selesai.\n";
+        break;
+
+    case 'db:seed':
+        echo "[INFO] Menjalankan Database Seeder (Manual / XAMPP)...\n";
+        require __DIR__ . '/models/seed_data.php';
+        echo "\n[OK] Seeding selesai.\n";
+        break;
+        
+    case 'migrate:fresh':
+        if (($argv[2] ?? '') === '--seed') {
+            echo "[INFO] Menjalankan Migrasi & Seeding (Manual / XAMPP)...\n";
+            ob_start();
+            require __DIR__ . '/setup.php';
+            ob_end_clean();
+            require __DIR__ . '/models/seed_data.php';
+            echo "\n[OK] Database siap.\n";
+        } else {
+            echo "[INFO] Menjalankan Migrasi Ulang (Manual / XAMPP)...\n";
+            ob_start();
+            require __DIR__ . '/setup.php';
+            ob_end_clean();
+            echo "[OK] Database siap.\n";
+        }
+        break;
+
+    case 'serve':
+        $host = 'localhost:8000';
+        echo "[INFO] Menjalankan server PHP di http://$host\n";
+        echo "Tekan Ctrl+C untuk menghentikan server.\n";
+        open_browser("http://$host");
+        exec("php -S $host");
+        break;
+
+    case 'docker:up':
+        echo "[INFO] Membangun dan menjalankan Docker container...\n";
+        passthru("docker-compose up -d --build");
+        echo "[INFO] Menunggu database (10 detik)...\n";
+        sleep(10);
+        open_browser("http://localhost:8000");
+        break;
+        
+    case 'docker:migrate':
+        echo "[INFO] Menjalankan Migrasi di Docker...\n";
+        passthru("curl -s http://localhost:8000/setup.php > /dev/null");
+        echo "[OK] Migrasi selesai.\n";
+        break;
+
+    case 'docker:seed':
+        echo "[INFO] Menjalankan Seeder di Docker...\n";
+        passthru("docker exec -it inventory_gudang_app php /var/www/html/models/seed_data.php");
+        echo "[OK] Seeding selesai.\n";
+        break;
+        
+    case 'docker:fresh':
+        if (($argv[2] ?? '') === '--seed') {
+            echo "[INFO] Menjalankan Migrasi & Seeding di Docker...\n";
+            passthru("curl -s http://localhost:8000/setup.php > /dev/null");
+            passthru("docker exec -it inventory_gudang_app php /var/www/html/models/seed_data.php");
+            echo "[OK] Database siap.\n";
+        }
+        break;
+
+    case 'start':
+        echo "========================================\n";
+        echo " Inventory Gudang - Quick Start\n";
+        echo "========================================\n";
+        echo "1) Jalankan via Docker (Otomatis up, migrate, seed, open browser)\n";
+        echo "2) Jalankan Manual / Laragon (Otomatis migrate, seed, serve, open browser)\n";
+        echo "Pilih mode (1/2): ";
+        $handle = fopen("php://stdin","r");
+        $choice = trim(fgets($handle));
+        
+        if ($choice === '1') {
+            echo "\n[INFO] Memulai via Docker...\n";
+            passthru("docker-compose up -d --build");
+            echo "[INFO] Menunggu database 10 detik agar siap...\n";
+            sleep(10);
+            passthru("curl -s http://localhost:8000/setup.php > /dev/null");
+            passthru("docker exec -it inventory_gudang_app php /var/www/html/models/seed_data.php");
+            echo "[OK] Setup berhasil!\n";
+            open_browser("http://localhost:8000");
+            echo "[OK] Aplikasi berjalan di http://localhost:8000\n";
+        } elseif ($choice === '2') {
+            echo "\n[INFO] Memulai via Manual...\n";
+            echo "[!] Pastikan service MySQL di XAMPP/Laragon sudah berjalan!\n";
+            echo "Tekan Enter untuk melanjutkan...";
+            fgets($handle);
+            ob_start();
+            require __DIR__ . '/setup.php';
+            ob_end_clean();
+            require __DIR__ . '/models/seed_data.php';
+            echo "\n[OK] Setup database berhasil!\n";
+            $host = 'localhost:8000';
+            open_browser("http://$host");
+            exec("php -S $host");
+        } else {
+            echo "Pilihan tidak valid.\n";
+        }
+        break;
+
+    case 'help':
+    default:
+        echo "Inventory Gudang Artisan CLI\n";
+        echo "Usage:\n";
+        echo "  php artisan [command]\n\n";
+        echo "Commands:\n";
+        echo "  start                 Interactive quick start (Memilih Docker atau Manual)\n";
+        echo "  serve                 Start PHP built-in server (Manual)\n";
+        echo "  migrate               Run database migrations (Manual)\n";
+        echo "  db:seed               Run database seeders (Manual)\n";
+        echo "  migrate:fresh --seed  Run migrate and seed (Manual)\n";
+        echo "  docker:up             Start Docker containers\n";
+        echo "  docker:migrate        Run migrations inside Docker\n";
+        echo "  docker:seed           Run seeders inside Docker\n";
+        echo "  docker:fresh --seed   Run migrate and seed inside Docker\n";
+        break;
+}

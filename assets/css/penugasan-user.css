@@ -1,0 +1,7 @@
+/* Fix employee task history table container height to show 3 rows and enable vertical scroll */
+.table-responsive-sm.fixed-height-3rows {
+    max-height: 345px; /* Approx height for header + 3 rows */
+    overflow-y: auto;
+    display: block;
+}
+
